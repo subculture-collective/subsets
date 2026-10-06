@@ -56,6 +56,10 @@ export function SubsetsApp({
     ),
     groupRows = [
       ...Object.entries(manager.store.load().groups)
+        .filter(
+          ([n, m]) =>
+            !(n === "core" && m.length === 0 && legacy?.groups().core),
+        )
         .sort()
         .map(([n, m]) => ({
           id: "local:" + n,

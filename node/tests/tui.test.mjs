@@ -11,6 +11,38 @@ import { Store } from "../../dist/storage.js";
 delete process.env.CODEX_HOME;
 delete process.env.XDG_CONFIG_HOME;
 const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
+test("TUI shows existing core instead of an empty local duplicate", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "subsets-core-tui-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const manager = new Manager(
+    new Store(path.join(dir, "state")),
+    dir,
+    undefined,
+    [],
+    false,
+  );
+  const legacy = {
+    inventory: () => ({ skills: [], roots: [] }),
+    groups: () => ({
+      core: [
+        "fact-check",
+        "requirements-interview",
+        "session-handoff",
+        "summarization",
+        "web-search",
+      ],
+    }),
+  };
+  const app = render(React.createElement(SubsetsApp, { manager, legacy }));
+  t.after(() => app.unmount());
+  await pause();
+  app.stdin.write("3");
+  await pause();
+  assert.match(app.lastFrame(), /GROUPS.*1 entries/);
+  assert.match(app.lastFrame(), /core.*5 skills.*existing/);
+  assert.doesNotMatch(app.lastFrame(), /0 skills/);
+});
+
 test("TUI adopts, searches, groups, previews and confirms apply", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "subsets-tui-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
