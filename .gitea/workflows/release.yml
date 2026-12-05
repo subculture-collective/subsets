@@ -172,15 +172,18 @@ jobs:
           # text matches it exactly, which a multi-line key would not.
           ALMAZ_DEPLOY_KEY_B64: ${{ secrets.ALMAZ_DEPLOY_KEY_B64 }}
           ALMAZ_KNOWN_HOSTS: ${{ secrets.ALMAZ_KNOWN_HOSTS }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
         run: |
           set -euo pipefail
           umask 077
+          test -n "$DEPLOY_TARGET"
+          echo "::add-mask::${DEPLOY_TARGET#*@}"
           key="$RUNNER_TEMP/almaz-deploy-key" hosts="$RUNNER_TEMP/almaz-known-hosts"
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s' "$ALMAZ_DEPLOY_KEY_B64" | base64 -d > "$key"
           printf '%s\n' "$ALMAZ_KNOWN_HOSTS" > "$hosts"
           almaz=(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
-            -o "UserKnownHostsFile=$hosts" -o ServerAliveInterval=30 onnwee@10.0.0.200)
+            -o "UserKnownHostsFile=$hosts" -o ServerAliveInterval=30 "$DEPLOY_TARGET")
           "${almaz[@]}" status
           if [ "$PUBLISH" != true ]; then echo "Checks only: Almaz key works; nothing deployed"; exit 0; fi
           docker save "$IMAGE" | "${almaz[@]}" receive "$REVISION"
