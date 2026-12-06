@@ -6,10 +6,12 @@ publishes to the Gitea npm registry when the `GITEA_NPM_TOKEN` secret is set.
 The landing page at https://subsets.subcult.tv is deployed from `main` by
 `.github/workflows/deploy.yml`, so every merge to `main` updates it.
 
-`.gitea/workflows/release.yml` is the older release workflow. Kvant copies tags
-from GitHub to Gitea, and copied tags do not start Gitea workflows, so it runs
-only when dispatched by hand. Use it to deploy the landing page of a historical
-tag (see Roll back).
+GitHub trusted publishing (OIDC) is the only way the npm package is published.
+`.gitea/workflows/release.yml` publishes nothing to npm: its npm job used a stored
+`NPM_TOKEN` and was removed on 2026-12-06 after that token stopped working. Kvant
+copies tags from GitHub to Gitea, and copied tags do not start Gitea workflows,
+so the Gitea workflow runs only when dispatched by hand. Use it to deploy the
+landing page of a historical tag (see Roll back).
 
 ## Cut a release
 
@@ -52,9 +54,9 @@ unless trusted publishing is unavailable.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `GITEA_NPM_TOKEN` | Optional. A Gitea token with package write access to `subculture-collective`. Without it the Gitea registry is skipped. |
 
-The Gitea workflow uses `NPM_TOKEN`, `ALMAZ_DEPLOY_KEY_B64` (the release SSH
-key, base64-encoded on one line) and `ALMAZ_KNOWN_HOSTS` from Gitea's secrets.
-Keep every secret on one line.
+The Gitea workflow uses `ALMAZ_DEPLOY_KEY_B64` (the release SSH key,
+base64-encoded on one line), `ALMAZ_KNOWN_HOSTS` and `DEPLOY_TARGET` from
+Gitea's secrets. Keep every secret on one line.
 
 ## The deploy on Almaz
 
