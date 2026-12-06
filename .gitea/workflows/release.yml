@@ -1,14 +1,15 @@
 name: Release
 
-# A version tag (v0.2.0-alpha.4) verifies the tagged commit, packs it once,
-# publishes that tarball to the Gitea npm registry and public npm, attaches it
-# to a Gitea release, and deploys the landing page to Almaz. "Run workflow"
-# with an existing tag and publish off verifies, checks both registry
-# credentials and the Almaz key, and changes nothing. See docs/releases.md.
+# Manual fallback for the landing page only. "Run workflow" with an existing tag
+# verifies that tagged commit and, with publish on, deploys its landing page to
+# Almaz; with publish off it verifies and checks the Almaz key, and changes
+# nothing. See docs/releases.md.
 
-# The tag trigger was removed on 2026-11-13: GitHub release.yml publishes npm
-# for each v* tag and GitHub deploy.yml deploys the landing page from main, so
-# a tag also run here published and deployed twice. Run by hand if needed.
+# npm is published only by GitHub release.yml, through trusted publishing (OIDC).
+# The npm job that published from here used a stored NPM_TOKEN; it was removed on
+# 2026-12-06 after that token stopped working (401).
+# The tag trigger was removed on 2026-11-13: GitHub deploy.yml deploys the landing
+# page from main, so a tag also run here deployed twice. Run by hand if needed.
 on:
   workflow_dispatch:
     inputs:
@@ -21,8 +22,7 @@ on:
         default: false
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release
@@ -77,66 +77,6 @@ jobs:
           python3 -m pip install uv==0.13.6
           uv sync --python "$(command -v python3)" --frozen --extra test
           uv run --frozen --extra test python -m pytest
-
-  npm:
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        # LFS objects are pulled in the next step. During checkout the action sends the
-        # job token as an extra header, git-lfs adds the batch reply's Authorization
-        # header, and Cloudflare answers the doubled header with 400.
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-      - name: Fetch LFS objects
-        # Anonymous, so each download carries one Authorization header. Public repository.
-        shell: bash
-        run: git lfs install --local && git lfs pull
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - name: Pack
-        shell: bash
-        run: |
-          npm ci
-          tarball="$(npm pack --json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0))[0].filename)')"
-          sha256sum "$tarball" > "$tarball.sha256"
-          echo "TARBALL=$tarball" >> "$GITHUB_ENV"
-          cat "$tarball.sha256"
-      - name: Check registries
-        if: env.PUBLISH != 'true'
-        env:
-          GITEA_NPM_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: bash scripts/npm-release.sh check "$TARBALL"
-      - name: Publish
-        if: env.PUBLISH == 'true'
-        env:
-          GITEA_NPM_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: bash scripts/npm-release.sh publish "$TARBALL"
-      - name: Gitea release
-        if: env.PUBLISH == 'true'
-        shell: bash
-        env:
-          TOKEN: ${{ secrets.GITEA_TOKEN }}
-          API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
-        run: |
-          set -euo pipefail
-          auth=(-H "Authorization: token $TOKEN")
-          prerelease=false; [[ "$TAG" == *-* ]] && prerelease=true
-          id="$(curl -fsS "${auth[@]}" "$API/releases/tags/$TAG" | node -e 'try{process.stdout.write(String(JSON.parse(require("fs").readFileSync(0)).id))}catch{}' || true)"
-          if [ -z "$id" ]; then
-            id="$(curl -fsS "${auth[@]}" -H 'Content-Type: application/json' -X POST "$API/releases" \
-              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"prerelease\":$prerelease,\"body\":\"npm: @subcult/subsets@${TAG#v}\"}" \
-              | node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(0)).id))')"
-          fi
-          for file in "$TARBALL" "$TARBALL.sha256"; do
-            curl -fsS "${auth[@]}" "$API/releases/$id/assets" | grep -q "\"name\":\"$file\"" && continue
-            curl -fsS "${auth[@]}" -X POST -F "attachment=@$file" "$API/releases/$id/assets?name=$file" >/dev/null
-          done
 
   site:
     needs: verify
