@@ -19,7 +19,7 @@ export const PACKS: Record<string, { pkg: string; summary: string }> = {
   patstack: {
     pkg: "@subcult/patstack",
     summary:
-      "48 portable agent skills for development, review, debugging, research and writing",
+      "Portable agent skills for development, review, debugging, research and writing",
   },
 };
 export interface PackRecord {
