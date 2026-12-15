@@ -75,7 +75,7 @@ Imports do not activate a skill until a group containing it is applied. Create a
 
 ## The patstack pack
 
-The first time the TUI opens, Subsets asks whether to add the patstack pack: 48 portable agent skills for development, review, debugging, research and writing, published as `@subcult/patstack`. Enter or `y` accepts, which is the default. Any other answer declines and is remembered.
+The first time the TUI opens, Subsets asks whether to add the patstack pack: portable agent skills for development, review, debugging, research and writing, published as `@subcult/patstack`. Enter or `y` accepts, which is the default. Any other answer declines and is remembered.
 
 Accepting downloads the package with your own npm configuration and keeps it read-only under the Subsets state folder (`packs/patstack/VERSION/`). If you manage exactly one skill folder, its skills are imported there inactive and grouped as `patstack`; turn them on with `subsets apply --group patstack` alongside your other groups. A skill whose name you already have is left alone and reported as skipped. With no managed folder yet, the pack is registered read-only and Subsets tells you to adopt a folder and run `subsets pack add patstack` again; with several, pass `--to ROOT_ID`.
 
