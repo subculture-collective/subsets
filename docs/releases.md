@@ -8,7 +8,7 @@ The landing page at https://subsets.subcult.tv is deployed from `main` by
 
 GitHub trusted publishing (OIDC) is the only way the npm package is published.
 `.gitea/workflows/release.yml` publishes nothing to npm: its npm job used a stored
-`NPM_TOKEN` and was removed on 2026-12-06 after that token stopped working. Kvant
+`NPM_TOKEN` and was removed on 2026-12-06 after that token stopped working. A mirror job
 copies tags from GitHub to Gitea, and copied tags do not start Gitea workflows,
 so the Gitea workflow runs only when dispatched by hand. Use it to deploy the
 landing page of a historical tag (see Roll back).
@@ -58,11 +58,11 @@ The Gitea workflow uses `ALMAZ_DEPLOY_KEY_B64` (the release SSH key,
 base64-encoded on one line), `ALMAZ_KNOWN_HOSTS` and `DEPLOY_TARGET` from
 Gitea's secrets. Keep every secret on one line.
 
-## The deploy on Almaz
+## The deploy on the production server
 
-The release key's `authorized_keys` entry on Almaz is
-`restrict,from="10.0.0.50",command="/home/onnwee/.local/bin/subsets-release-ssh"`.
-It works only from Kvant's address, which both CI runners leave through, and can run only:
+The release key's `authorized_keys` entry on the production server is
+`restrict,from="<RUNNER_ADDRESS>",command="$HOME/.local/bin/subsets-release-ssh"`.
+It works only from the development host's address, which both CI runners leave through, and can run only:
 
 - `receive REVISION`: loads the image from standard input and checks its revision label;
 - `deploy REVISION`: records a receipt under `~/.local/share/subsets/releases/<rev12>/`, runs the image as `subsets-landing` in Compose project `subsets` and waits for its health check. It then requires the public page to serve the image's `index.html`. If that check fails, it restarts the previous image;
@@ -78,7 +78,7 @@ Main retries always verify readiness and public HTML, including when the image
 name already matches. Receipts retain the previous immutable image ID so a
 retagged candidate cannot replace its own rollback image.
 
-After merging a receiver change, install it on Almaz before the new main deploy
+After merging a receiver change, install it on the production server before the new main deploy
 job runs. An older installed receiver refuses the new main-only commands before
 activation; install the reviewed merged source and retry CI if that occurs.
 The receiver requires `git` and `flock` in addition to the existing Docker/curl
@@ -88,7 +88,7 @@ package registry tokens remain with the package release jobs.
 Tagged deployments retain the already-live shortcut. Main deployments run
 verification on every retry. The receiver and its `compose.yml` are copies.
 After changing `deploy/release-ssh.sh` or
-`deploy/compose.yml`, install them on Almaz from a checkout of the merged change:
+`deploy/compose.yml`, install them on the production server from a checkout of the merged change:
 
 ```sh
 deploy/install-release-tools.sh

@@ -2,7 +2,7 @@ name: Release
 
 # Manual fallback for the landing page only. "Run workflow" with an existing tag
 # verifies that tagged commit and, with publish on, deploys its landing page to
-# Almaz; with publish off it verifies and checks the Almaz key, and changes
+# the production server; with publish off it verifies and checks the server's key, and changes
 # nothing. See docs/releases.md.
 
 # npm is published only by GitHub release.yml, through trusted publishing (OIDC).
@@ -80,7 +80,7 @@ jobs:
 
   site:
     needs: verify
-    # Homelab deploy keys accept only Kvant's address (Kvant and its Kuznya VM); the kvant label keeps this job off Buran.
+    # The deploy keys accept only the deploy runners' address, so this job needs their label.
     runs-on: [ubuntu-24.04, kvant]
     timeout-minutes: 20
     container:
@@ -105,7 +105,7 @@ jobs:
           echo "IMAGE=subsets-landing:${REVISION:0:12}" >> "$GITHUB_ENV"
           docker build --pull -f deploy/Dockerfile -t "subsets-landing:${REVISION:0:12}" \
             --label "tv.subcult.source-revision=$REVISION" --label "tv.subcult.version=${TAG#v}" .
-      - name: Deploy to Almaz
+      - name: Deploy to production
         shell: bash
         env:
           # One line of base64: Gitea masks a secret only where the printed
@@ -118,16 +118,16 @@ jobs:
           umask 077
           test -n "$DEPLOY_TARGET"
           echo "::add-mask::${DEPLOY_TARGET#*@}"
-          key="$RUNNER_TEMP/almaz-deploy-key" hosts="$RUNNER_TEMP/almaz-known-hosts"
+          key="$RUNNER_TEMP/deploy-key" hosts="$RUNNER_TEMP/known-hosts"
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s' "$ALMAZ_DEPLOY_KEY_B64" | base64 -d > "$key"
           printf '%s\n' "$ALMAZ_KNOWN_HOSTS" > "$hosts"
-          almaz=(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+          server=(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
             -o "UserKnownHostsFile=$hosts" -o ServerAliveInterval=30 "$DEPLOY_TARGET")
-          "${almaz[@]}" status
-          if [ "$PUBLISH" != true ]; then echo "Checks only: Almaz key works; nothing deployed"; exit 0; fi
-          docker save "$IMAGE" | "${almaz[@]}" receive "$REVISION"
-          "${almaz[@]}" deploy "$REVISION"
+          "${server[@]}" status
+          if [ "$PUBLISH" != true ]; then echo "Checks only: server key works; nothing deployed"; exit 0; fi
+          docker save "$IMAGE" | "${server[@]}" receive "$REVISION"
+          "${server[@]}" deploy "$REVISION"
       - name: Remove the local image
         if: always()
         shell: bash
