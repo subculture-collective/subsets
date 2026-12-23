@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Forced command for the Subsets release key on Almaz. The key's
+# Forced command for the Subsets release key on the production server. The key's
 # authorized_keys entry is:
-#   restrict,from="10.0.0.50",command="$HOME/.local/bin/subsets-release-ssh" ssh-ed25519 ...
+#   restrict,from="<RUNNER_ADDRESS>",command="$HOME/.local/bin/subsets-release-ssh" ssh-ed25519 ...
 # It accepts only:
 #   receive REVISION   load the landing image from stdin and check its label
 #   deploy REVISION    run that image as subsets-landing, verify, or roll back

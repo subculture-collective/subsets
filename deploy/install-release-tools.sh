@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the release receiver on Almaz from a checkout of the merged change.
+# Install the release receiver on the production server from a checkout of the merged change.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tools="$HOME/.local/share/subsets/release-tools"
